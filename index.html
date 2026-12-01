@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>단어 게임 · Level 8</title>
+<style>
+  :root{
+    --bg:#eef2f8; --card:#fff; --ink:#15223a; --sub:#6b7a92;
+    --line:#dbe3ef; --blue:#2f6fb5; --blue-d:#1a4c85;
+    --ok:#17915f; --ok-bg:#e7f7ef; --no:#d4443c; --no-bg:#fdeceb;
+    --warn:#b4720c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Malgun Gothic","맑은 고딕",system-ui,-apple-system,sans-serif;
+    display:flex; justify-content:center; padding:16px;
+  }
+  .wrap{width:100%; max-width:560px}
+  h1{font-size:20px; margin:0 0 2px}
+  .sub{color:var(--sub); font-size:13px; margin:0 0 14px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 2px 10px rgba(20,40,80,.06)}
+  .card + .card{margin-top:12px}
+  .lab{font-size:13px; font-weight:700; color:var(--sub); margin:0 0 8px}
+  .chips{display:flex; flex-wrap:wrap; gap:8px}
+  .chip{
+    border:1px solid var(--line); background:#fff; color:var(--ink);
+    border-radius:999px; padding:9px 14px; font-size:14px; cursor:pointer; font-family:inherit;
+  }
+  .chip:hover{border-color:var(--blue)}
+  .chip[aria-pressed="true"]{background:var(--blue); border-color:var(--blue); color:#fff; font-weight:700}
+  .btn{
+    width:100%; border:0; border-radius:12px; padding:14px; font-size:16px; font-weight:700;
+    background:var(--blue); color:#fff; cursor:pointer; font-family:inherit;
+  }
+  .btn:hover{background:var(--blue-d)}
+  .btn.ghost{background:#fff; color:var(--blue); border:1px solid var(--line)}
+  .btn.ghost:hover{background:#f4f8fd}
+  .row{display:flex; gap:8px}
+  .row .btn{flex:1}
+  .mt{margin-top:12px}
+  .bar{height:8px; background:#e3eaf4; border-radius:99px; overflow:hidden}
+  .bar > i{display:block; height:100%; background:var(--blue); width:0; transition:width .25s}
+  .meta{display:flex; justify-content:space-between; font-size:13px; color:var(--sub); margin-bottom:8px}
+  .meta b{color:var(--ink)}
+  .badge{display:inline-block; font-size:12px; font-weight:700; padding:5px 10px; border-radius:999px; background:#eaf2fb; color:var(--blue-d)}
+  .badge.ko{background:#fdf1e3; color:var(--warn)}
+  .qno{font-size:12px; color:var(--sub); margin-left:6px}
+  .q{font-size:26px; font-weight:800; line-height:1.35; margin:14px 0 4px; word-break:keep-all}
+  .hint{font-size:14px; color:var(--warn); min-height:20px; letter-spacing:2px}
+  input[type=text],input[type=number]{
+    width:100%; border:2px solid var(--line); border-radius:12px; padding:14px;
+    font-size:19px; font-family:inherit; outline:none; margin-top:10px; background:#fff; color:var(--ink);
+  }
+  input[type=text]:focus,input[type=number]:focus{border-color:var(--blue)}
+  .fb{margin-top:10px; border-radius:12px; padding:12px 14px; font-size:15px; display:none}
+  .fb.ok{display:block; background:var(--ok-bg); color:var(--ok); font-weight:700}
+  .fb.no{display:block; background:var(--no-bg); color:var(--no)}
+  .fb .ans{display:block; margin-top:4px; font-weight:800; font-size:17px; color:var(--ink)}
+  .score{font-size:40px; font-weight:800; text-align:center; margin:6px 0}
+  .score small{font-size:16px; color:var(--sub); font-weight:600}
+  .stat{display:flex; gap:10px; text-align:center; margin:12px 0}
+  .stat div{flex:1; background:#f5f8fc; border-radius:12px; padding:10px}
+  .stat b{display:block; font-size:18px}
+  .stat span{font-size:12px; color:var(--sub)}
+  table{width:100%; border-collapse:collapse; font-size:14px; margin-top:6px}
+  th,td{border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; vertical-align:top}
+  th{font-size:12px; color:var(--sub); font-weight:700}
+  td.n{width:38px; color:var(--sub)}
+  td .mine{color:var(--no); font-size:12px; display:block}
+  .foot{text-align:center; font-size:12px; color:var(--sub); margin:16px 0 4px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>단어 게임 · Level 8</h1>
+  <p class="sub">시험지와 같은 방식 — 뜻이 나오면 영어를, 영어가 나오면 뜻을 씁니다.</p>
+
+  <!-- 홈 -->
+  <section id="home">
+    <div class="card">
+      <p class="lab">몇 번부터 풀까요?</p>
+      <input type="number" id="startNo" min="1" max="200" value="1" inputmode="numeric">
+      <div class="chips" style="margin-top:10px" id="jumps"></div>
+    </div>
+    <div class="card">
+      <p class="lab">몇 문제 풀까요?</p>
+      <div class="chips" id="counts"></div>
+      <p class="sub" style="margin:10px 0 0" id="plan">1번부터 10문제 (1 ~ 10번)</p>
+    </div>
+    <button class="btn mt" id="start">시작하기</button>
+    <button class="btn ghost mt" id="retryWrong" hidden>지난 오답만 풀기</button>
+  </section>
+
+  <!-- 문제 -->
+  <section id="play" hidden>
+    <div class="card">
+      <div class="meta">
+        <span><b id="pos">1</b> / <span id="total">20</span></span>
+        <span>맞은 개수 <b id="hit">0</b> · <b id="clock">0:00</b></span>
+      </div>
+      <div class="bar"><i id="prog"></i></div>
+
+      <div style="margin-top:14px">
+        <span class="badge" id="kind">영어로 쓰세요</span><span class="qno" id="qno"></span>
+        <div class="q" id="question">—</div>
+        <div class="hint" id="hintBox"></div>
+        <input type="text" id="answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="답 입력 후 Enter">
+        <div class="fb" id="fb"></div>
+      </div>
+
+      <div class="row mt">
+        <button class="btn" id="submit">확인</button>
+        <button class="btn ghost" id="hintBtn" style="flex:0 0 90px">힌트</button>
+        <button class="btn ghost" id="pass" style="flex:0 0 90px">패스</button>
+      </div>
+    </div>
+    <button class="btn ghost mt" id="quit">그만하기</button>
+  </section>
+
+  <!-- 결과 -->
+  <section id="result" hidden>
+    <div class="card">
+      <p class="lab">최종 점수</p>
+      <div class="score"><span id="rPoint">0</span><small>점</small></div>
+      <p class="sub" style="text-align:center; margin:0 0 4px" id="rRange">—</p>
+      <div class="stat">
+        <div><b id="rScore">0</b><span>맞은 개수</span></div>
+        <div><b id="rWrongN">0</b><span>틀린 개수</span></div>
+        <div><b id="rTime">0:00</b><span>걸린 시간</span></div>
+      </div>
+      <div id="wrongWrap" hidden>
+        <p class="lab" style="margin-top:14px">틀린 단어</p>
+        <table>
+          <thead><tr><th>번호</th><th>문제</th><th>정답</th></tr></thead>
+          <tbody id="wrongList"></tbody>
+        </table>
+      </div>
+    </div>
+    <button class="btn mt" id="again" hidden>틀린 것만 다시 풀기</button>
+    <button class="btn ghost mt" id="home2">처음으로</button>
+  </section>
+
+  <p class="foot">AVALON 단어인증제 Level 8 (200단어) · 연습용</p>
+</div>
+
+<script>
+/* ---------- 데이터 ----------
+   E : 뜻을 보여주고 영어를 입력  (시험지에서 영어를 쓰던 문항)
+   K : 영어를 보여주고 뜻을 입력  (시험지에서 뜻을 쓰던 문항)
+   정답은 | 로 여러 개 인정                                        */
+const E = [
+[1,"v. 내리다","get off"],
+[2,"adj. 고마워하는, 감사하는","grateful"],
+[3,"감기에 걸리다","have a cold|catch a cold"],
+[4,"n. 궁전","palace"],
+[5,"adj. 예의 바른, 공손한","polite"],
+[6,"~을 잘하는","good at|be good at"],
+[7,"int. 어이, 야, 이봐(남을 부를 때)","hey"],
+[8,"그의 친구","his friend"],
+[9,"v. 놀다, (게임, 놀이등을) 하다","play"],
+[10,"n. 정령(요정), 지니","genie"],
+[11,"다음번","next time"],
+[12,"물론","of course"],
+[13,"축구를 하다","play soccer"],
+[14,"무언가가 잘못된","something wrong"],
+[15,"야간에, 밤에","at night"],
+[16,"돕다","help"],
+[17,"램프 안으로","into the lamp"],
+[18,"adv. 거기에(에서)","there"],
+[19,"이것","this one|this"],
+[20,"adv. ~하는 바로(딱) 그 순간에","just"],
+[21,"만나다","meet"],
+[22,"adj. 유일한, 오직","only"],
+[23,"v. 원하다, 바라다","want"],
+[24,"pron. 무엇, 몇, 어떤","what"],
+[25,"그의 친구들과 함께","with his friends"],
+[51,"prep. ~의 바로 맞은편에","across from"],
+[52,"n. 편의점","convenience store"],
+[53,"n. 교차로","intersection"],
+[54,"n. 땅콩","peanut"],
+[55,"n. 국경, 경계(선)","border"],
+[56,"n. 엘리베이터","elevator"],
+[57,"n. 우체통, 우편함","mailbox"],
+[58,"adj. 매끈한, 부드러운","smooth"],
+[59,"n. 책꽂이","bookshelf"],
+[60,"n. 가구","furniture"],
+[61,"n. 주유소","gas station"],
+[62,"v. 걸다, 매달다","hang"],
+[63,"v. 짜다, 짜내다","squeeze"],
+[64,"n. 문구류, 문방구","stationery"],
+[65,"adj. 잠이 든","asleep"],
+[66,"n. (갈라져 생긴) 금, 틈","crack"],
+[67,"n. 밀가루","flour"],
+[68,"n. 지구본","globe"],
+[69,"n. 헬멧, 안전모","helmet"],
+[70,"v. 섞다, 섞이다","mix"],
+[71,"n. 소포, 상자, 포장물","package"],
+[72,"v. 돌진하다, 서두르다, 급히 가다","rush"],
+[73,"n. 신호등","traffic light"],
+[74,"n. 볼륨, 소리의 크기","volume"],
+[75,"v. 닦다","wipe"],
+[76,"v. 배달하다, 전달하다","deliver"],
+[77,"v. (실로) 짜다, 뜨개질을 하다","knit"],
+[78,"n. 매트, 돗자리","mat"],
+[79,"n. 안전(좌석) 벨트","seatbelt|seat belt"],
+[80,"adv. 조심스럽게, 신중히","carefully"],
+[81,"n. (문의) 손잡이","doorknob"],
+[82,"v. 붙잡다, 움켜잡다","grab"],
+[83,"n. 기념품, 선물","souvenir"],
+[84,"v. 복사하다, 베끼다","copy"],
+[85,"n. 동화","fairy tale"],
+[101,"v. 빌리다","borrow"],
+[102,"n. 뷔페","buffet"],
+[103,"n. 치과, 치과 의사","dentist"],
+[104,"n. 잠자리","dragonfly"],
+[105,"n. 도마뱀","lizard"],
+[106,"v. 들고 있다, 나르다","carry"],
+[107,"n. 벙어리장갑","mitten"],
+[108,"n. 약국","pharmacy"],
+[109,"v. 선호하다, 좋아하다","prefer"],
+[110,"n. 파충류","reptile"],
+[111,"v. 체포하다","arrest"],
+[112,"n. 낚싯대","fishing rod"],
+[113,"adj. (과)즙이 많은","juicy"],
+[114,"v. 잃다","lose"],
+[115,"n. 둥지","nest"],
+[116,"n. 주사","shot"],
+[117,"v. 껍질을 벗기다, 깎다","peel"],
+[118,"n. 돼지고기","pork"],
+[119,"adj. (과일, 곡물이) 익은","ripe"],
+[120,"n. 형제자매","sibling"],
+[121,"n. 계단","stair|stairs"],
+[122,"v. 응시하다, 쳐다보다","stare"],
+[123,"v. 훔치다","steal"],
+[124,"n. 대학교","university"],
+[125,"n. 배구","volleyball"],
+[126,"adv. 앞서, 앞에","ahead"],
+[127,"n. 시리얼, 곡물","cereal"],
+[128,"n. 서랍","drawer"],
+[129,"adj. 추가의, 여분의","extra"],
+[130,"adj. 화려한, 장식이 많은","fancy"],
+[131,"v. (개가) 짖다","bark"],
+[132,"n. 욕조","bathtub"],
+[133,"n. 캐비닛, 보관함","cabinet"],
+[134,"n. 성","castle"],
+[135,"n. 사물함, 로커","locker"],
+[151,"방울, 떨어뜨리다","drop"],
+[152,"사실","fact"],
+[153,"사랑스러운","lovely"],
+[154,"미터","meter"],
+[155,"백만(의)","million"],
+[156,"상자, 경우, 사례","case"],
+[157,"성장하다, 자라다","grow"],
+[158,"그물, 그물 모양의 것, 올가미","net"],
+[159,"(시끄러운)소리, 소음","noise"],
+[160,"사무실, 관공서","office"],
+[161,"시작하다","begin"],
+[162,"수도","capital"],
+[163,"잡다","hold"],
+[164,"쇠, 다리미","iron"],
+[165,"소나무, 솔","pine"],
+[166,"빠른","quick"],
+[167,"전에","ago"],
+[168,"장, 선장, 기장, 주장","captain"],
+[169,"adj. 다른, 차이가 나는","different"],
+[170,"절, 사원","temple"],
+[171,"죽은","dead"],
+[172,"증기, 수증기","steam"],
+[173,"adj. 속상한, 마음이 상한","upset"],
+[174,"보통의, 평소의","usual"],
+[175,"전쟁, 싸움","war"],
+[176,"결석한","absent"],
+[177,"n. 알레르기","allergy"],
+[178,"(~으로,~이)되다","become"],
+[179,"adj. 어지러운, 현기증이 나는","dizzy"],
+[180,"v. 숨다, 숨어 있다","hide"],
+[181,"adv. 조용히","quietly"],
+[182,"~의 사이에","among"],
+[183,"~의 아래에","below"],
+[184,"(어떤 일이) 일어나다","happen"],
+[185,"~에서 떨어져","off"]
+];
+
+const K = [
+[36,"napkin","냅킨"],
+[37,"scale","저울"],
+[38,"slice","조각|얇게 썬 조각|한 조각"],
+[39,"academy","학원"],
+[40,"guest","손님|하객|투숙객"],
+[41,"internet","인터넷"],
+[42,"measure","측정하다|재다"],
+[43,"rise","오르다|올라가다|상승하다"],
+[44,"cross","건너다|가로지르다"],
+[45,"rule","규칙|규정"],
+[46,"spaceship","우주선"],
+[47,"world-famous","세계적으로 유명한|세계적인"],
+[48,"get on","타다|올라타다"],
+[49,"toothbrush","칫솔"],
+[50,"yawn","하품하다|하품"],
+[86,"fetch","가지고 오다|가져오다"],
+[87,"honestly","솔직히|정직하게"],
+[88,"put out","끄다|불을 끄다"],
+[89,"spit","뱉다|침을 뱉다"],
+[90,"fit","꼭 맞다|맞다|어울리다"],
+[91,"nervously","초조하게|불안하게|긴장해서"],
+[92,"rail","난간|레일|철로"],
+[93,"stir","젓다|휘젓다"],
+[94,"sunlight","햇빛|햇살"],
+[95,"football","미식축구|축구"],
+[96,"plant","식물|심다"],
+[97,"syrup","시럽"],
+[98,"tour guide","관광 가이드|여행 가이드|관광안내원"],
+[99,"weigh","무게가 나가다|무게를 재다"],
+[100,"whistle","호루라기|휘파람|휘파람을 불다"],
+[136,"middle","가운데|중간"],
+[137,"cell phone","휴대전화|휴대폰|핸드폰"],
+[138,"clown","광대|어릿광대"],
+[139,"emergency room","응급실"],
+[140,"frame","액자|틀|테두리"],
+[141,"hardware","철물|하드웨어"],
+[142,"out of","~에서 밖으로|~밖으로|~에서 벗어나"],
+[143,"serve","제공하다|대접하다|차려 주다"],
+[144,"brave","용감한"],
+[145,"fold","접다|개다"],
+[146,"pack","싸다|포장하다|짐을 싸다"],
+[147,"tear","눈물|찢다"],
+[148,"thermometer","온도계|체온계"],
+[149,"toothpaste","치약"],
+[150,"worm","벌레|지렁이"],
+[186,"racket","라켓"],
+[187,"chest","가슴|상자"],
+[188,"dozen","12개|다스|한 다스|열두 개"],
+[189,"fries","감자튀김"],
+[190,"lazy","게으른"],
+[191,"sense","감각|느낌"],
+[192,"attractive","매력적인"],
+[193,"gorgeous","아주 멋진|아름다운|화려한"],
+[194,"race","경주|달리기 시합"],
+[195,"roll","구르다|굴리다|말다"],
+[196,"shade","그늘"],
+[197,"sneeze","재채기하다|재채기"],
+[198,"spread","펼치다|퍼지다|바르다"],
+[199,"textbook","교과서"],
+[200,"trumpet","트럼펫"]
+];
+
+/* ---------- 문항 만들기 ---------- */
+const ALL = [];
+E.forEach(function(r){ ALL.push({n:r[0], dir:'en', q:r[1], a:r[2]}); });
+K.forEach(function(r){ ALL.push({n:r[0], dir:'ko', q:r[1], a:r[2]}); });
+ALL.sort(function(a,b){ return a.n - b.n; });
+
+function norm(s){
+  s = (s||'').toLowerCase().normalize('NFC');
+  s = s.replace(/[.,·…~\-–—()[\]{}'"!?\/\\:;]/g,' ');
+  var t = s.split(/\s+/).filter(function(w){ return w && w!=='a' && w!=='an' && w!=='the'; });
+  return t.join('');
+}
+function answers(item){
+  var out = [];
+  item.a.split('|').forEach(function(one){
+    out.push(norm(one));
+    // 괄호 안을 뺀 형태도 인정
+    out.push(norm(one.replace(/\([^)]*\)/g,' ')));
+    // 쉼표로 나뉜 조각도 각각 인정
+    one.split(',').forEach(function(p){ if(p.trim()) out.push(norm(p)); });
+  });
+  return out.filter(function(v,i,arr){ return v && arr.indexOf(v)===i; });
+}
+function shown(item){ return item.a.split('|').join(', '); }
+
+/* ---------- 상태 ---------- */
+var $ = function(id){ return document.getElementById(id); };
+var jumps = [1, 51, 101, 151];
+var counts = [10, 20, 50, 0]; // 0 = 끝까지
+var pickCount = 0;
+var quiz = [], idx = 0, hits = 0, wrong = [], t0 = 0, timer = null, locked = false, usedHint = false;
+var quizLabel = '';
+
+function chipBox(box, items, getLabel, cur, onPick){
+  box.innerHTML = '';
+  items.forEach(function(it, i){
+    var b = document.createElement('button');
+    b.className = 'chip';
+    b.type = 'button';
+    b.textContent = getLabel(it);
+    b.setAttribute('aria-pressed', i === cur() ? 'true' : 'false');
+    b.onclick = function(){ onPick(i); };
+    box.appendChild(b);
+  });
+}
+function startNum(){
+  var s = parseInt($('startNo').value, 10);
+  if(isNaN(s)) s = 1;
+  return Math.min(200, Math.max(1, s));
+}
+function paintChips(){
+  chipBox($('jumps'), jumps, function(v){ return v + '번부터'; },
+    function(){ return jumps.indexOf(startNum()); },
+    function(i){ $('startNo').value = jumps[i]; paintChips(); });
+  chipBox($('counts'), counts, function(c){ return c ? (c + '문제') : '끝까지'; },
+    function(){ return pickCount; },
+    function(i){ pickCount = i; paintChips(); });
+  var s = startNum(), c = counts[pickCount];
+  var last = c ? Math.min(200, s + c - 1) : 200;
+  $('plan').textContent = s + '번부터 ' + (last - s + 1) + '문제 (' + s + ' ~ ' + last + '번)';
+}
+function show(which){
+  ['home','play','result'].forEach(function(s){ $(s).hidden = (s !== which); });
+}
+function mmss(ms){
+  var s = Math.floor(ms/1000);
+  return Math.floor(s/60) + ':' + ('0' + (s%60)).slice(-2);
+}
+
+/* ---------- 진행 ---------- */
+function startQuiz(list, useCount){
+  quiz = list.slice();            // 번호 순서 그대로
+  var c = counts[pickCount];
+  if(useCount && c && quiz.length > c) quiz = quiz.slice(0, c);
+  if(!quiz.length) return;
+  quizLabel = quiz[0].n + '번 ~ ' + quiz[quiz.length - 1].n + '번 · ' + quiz.length + '문제';
+  idx = 0; hits = 0; wrong = []; locked = false;
+  $('total').textContent = quiz.length;
+  show('play');
+  t0 = Date.now();
+  $('clock').textContent = '0:00';
+  clearInterval(timer);
+  timer = setInterval(function(){ $('clock').textContent = mmss(Date.now() - t0); }, 500);
+  render();
+}
+function render(){
+  var it = quiz[idx];
+  usedHint = false; locked = false;
+  $('pos').textContent = idx + 1;
+  $('hit').textContent = hits;
+  $('prog').style.width = (idx / quiz.length * 100) + '%';
+  $('kind').textContent = it.dir === 'en' ? '영어로 쓰세요' : '뜻을 쓰세요';
+  $('kind').className = 'badge' + (it.dir === 'en' ? '' : ' ko');
+  $('qno').textContent = '#' + it.n;
+  $('question').textContent = it.q;
+  $('hintBox').textContent = '';
+  $('fb').className = 'fb';
+  $('fb').textContent = '';
+  var inp = $('answer');
+  inp.value = '';
+  inp.placeholder = it.dir === 'en' ? '영어로 입력 후 Enter' : '뜻을 입력 후 Enter';
+  inp.disabled = false;
+  inp.focus();
+}
+function judge(pass){
+  if(locked) return;
+  var it = quiz[idx];
+  var mine = $('answer').value;
+  var ok = !pass && answers(it).indexOf(norm(mine)) >= 0;
+  locked = true;
+  $('answer').disabled = true;
+  var fb = $('fb');
+  if(ok){
+    hits++;
+    fb.className = 'fb ok';
+    fb.textContent = usedHint ? '정답! (힌트 사용)' : '정답!';
+  }else{
+    wrong.push({n:it.n, q:it.q, a:shown(it), mine:mine.trim(), dir:it.dir});
+    fb.className = 'fb no';
+    fb.innerHTML = (pass ? '넘어갔어요' : '아쉬워요') +
+      '<span class="ans">' + shown(it) + '</span>';
+  }
+  $('hit').textContent = hits;
+  setTimeout(next, ok ? 550 : 1600);
+}
+function next(){
+  idx++;
+  if(idx >= quiz.length) finish();
+  else render();
+}
+function finish(){
+  clearInterval(timer);
+  var took = Date.now() - t0;
+  $('rPoint').textContent = Math.round(hits / quiz.length * 100);
+  $('rRange').textContent = quizLabel;
+  $('rScore').textContent = hits;
+  $('rTime').textContent = mmss(took);
+  $('rWrongN').textContent = wrong.length;
+  var tb = $('wrongList');
+  tb.innerHTML = '';
+  wrong.forEach(function(w){
+    var tr = document.createElement('tr');
+    var td1 = document.createElement('td'); td1.className = 'n'; td1.textContent = w.n;
+    var td2 = document.createElement('td'); td2.textContent = w.q;
+    var td3 = document.createElement('td');
+    td3.textContent = w.a;
+    if(w.mine){
+      var s = document.createElement('span');
+      s.className = 'mine'; s.textContent = '내 답: ' + w.mine;
+      td3.appendChild(s);
+    }
+    tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+    tb.appendChild(tr);
+  });
+  $('wrongWrap').hidden = wrong.length === 0;
+  $('again').hidden = wrong.length === 0;
+  try{
+    localStorage.setItem('lv8wrong', JSON.stringify(wrong.map(function(w){ return w.n; })));
+  }catch(e){}
+  show('result');
+}
+
+/* ---------- 버튼 ---------- */
+$('start').onclick = function(){
+  var s = startNum();
+  $('startNo').value = s;
+  startQuiz(ALL.filter(function(it){ return it.n >= s; }), true);
+};
+$('startNo').addEventListener('input', paintChips);
+$('submit').onclick = function(){ judge(false); };
+$('pass').onclick = function(){ judge(true); };
+$('hintBtn').onclick = function(){
+  if(locked) return;
+  var it = quiz[idx];
+  var first = it.a.split('|')[0];
+  usedHint = true;
+  if(it.dir === 'en'){
+    $('hintBox').textContent = first.split('').map(function(ch, i){
+      return i === 0 ? ch : (ch === ' ' ? ' / ' : '_');
+    }).join('');
+  }else{
+    $('hintBox').textContent = first.charAt(0) + '○'.repeat(Math.max(first.length - 1, 0));
+  }
+  $('answer').focus();
+};
+$('answer').addEventListener('keydown', function(e){
+  if(e.key === 'Enter'){
+    if(e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    judge(false);
+  }
+});
+$('quit').onclick = function(){ clearInterval(timer); show('home'); refreshWrongBtn(); };
+$('home2').onclick = function(){ show('home'); refreshWrongBtn(); };
+$('again').onclick = function(){
+  var nums = wrong.map(function(w){ return w.n; });
+  startQuiz(ALL.filter(function(it){ return nums.indexOf(it.n) >= 0; }), false);
+};
+$('retryWrong').onclick = function(){
+  var nums = [];
+  try{ nums = JSON.parse(localStorage.getItem('lv8wrong') || '[]'); }catch(e){}
+  if(!nums.length) return;
+  startQuiz(ALL.filter(function(it){ return nums.indexOf(it.n) >= 0; }), false);
+};
+function refreshWrongBtn(){
+  var nums = [];
+  try{ nums = JSON.parse(localStorage.getItem('lv8wrong') || '[]'); }catch(e){}
+  var b = $('retryWrong');
+  b.hidden = nums.length === 0;
+  b.textContent = '지난 오답만 풀기 (' + nums.length + '개)';
+}
+
+paintChips();
+refreshWrongBtn();
+</script>
+</body>
+</html>
