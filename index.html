@@ -70,6 +70,35 @@
   th{font-size:12px; color:var(--sub); font-weight:700}
   td.n{width:38px; color:var(--sub)}
   td .mine{color:var(--no); font-size:12px; display:block}
+  .labrow{display:flex; justify-content:space-between; align-items:center}
+  .sbtn{
+    border:1px solid var(--line); background:#fff;
+    border-radius:9px; padding:3px 8px; line-height:1.2; font-size:15px;
+    margin-left:6px; cursor:pointer; font-family:inherit; vertical-align:middle;
+  }
+  .sbtn:hover{border-color:var(--blue)}
+  .sbtn.off{opacity:.45}
+  .lg{padding:2px 7px; border-radius:7px; font-size:13px}
+  .lg.en{background:#eaf2fb; color:var(--blue-d)}
+  .lg.ko{background:#fdf1e3; color:var(--warn)}
+  table.study td{font-size:14px; padding:7px 8px}
+  table.study td.en{background:#eaf2fb; color:var(--blue-d); font-weight:800}
+  table.study td.ko{background:#fdf1e3; color:#8a5a06; font-weight:700}
+  .spk{
+    border:0; background:transparent; cursor:pointer; font-size:14px;
+    padding:0 4px; margin-left:4px; font-family:inherit; opacity:.75;
+  }
+  .spk:hover{opacity:1}
+  table.study td.mask{position:relative; cursor:pointer; color:transparent}
+  table.study td.mask .spk{display:none}
+  table.study td.mask::after{
+    content:'눌러서 확인'; position:absolute; left:0; top:0; right:0; bottom:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; font-weight:600; color:var(--sub); pointer-events:none;
+  }
+  table.study td.mask.open{color:inherit}
+  table.study td.mask.open .spk{display:inline}
+  table.study td.mask.open::after{content:''}
   .foot{text-align:center; font-size:12px; color:var(--sub); margin:16px 0 4px}
   [hidden]{display:none !important}
 </style>
@@ -87,11 +116,15 @@
       <div class="chips" style="margin-top:10px" id="jumps"></div>
     </div>
     <div class="card">
-      <p class="lab">몇 문제 풀까요?</p>
+      <p class="lab labrow">
+        <span>몇 문제 풀까요?</span>
+        <button type="button" id="soundHome" class="sbtn" title="소리 켜기/끄기">🔊</button>
+      </p>
       <div class="chips" id="counts"></div>
       <p class="sub" style="margin:10px 0 0" id="plan">1번부터 10문제 (1 ~ 10번)</p>
     </div>
     <button class="btn mt" id="start">시작하기</button>
+    <button class="btn ghost mt" id="toStudy">전체 단어 보기 (답 같이 보기)</button>
     <button class="btn ghost mt" id="retryWrong" hidden>지난 오답만 풀기</button>
   </section>
 
@@ -100,7 +133,8 @@
     <div class="card">
       <div class="meta">
         <span><b id="pos">1</b> / <span id="total">20</span></span>
-        <span>맞은 개수 <b id="hit">0</b> · <b id="clock">0:00</b></span>
+        <span>맞은 개수 <b id="hit">0</b> · <b id="clock">0:00</b>
+          <button type="button" id="soundToggle" class="sbtn" title="소리 켜기/끄기">🔊</button></span>
       </div>
       <div class="bar"><i id="prog"></i></div>
 
@@ -112,10 +146,13 @@
         <div class="fb" id="fb"></div>
       </div>
 
-      <div class="row mt">
+      <div class="row mt" id="answerRow">
         <button class="btn" id="submit">확인</button>
         <button class="btn ghost" id="hintBtn" style="flex:0 0 90px">힌트</button>
         <button class="btn ghost" id="pass" style="flex:0 0 90px">패스</button>
+      </div>
+      <div class="row mt" id="nextRow" hidden>
+        <button class="btn" id="nextBtn">다음 문제 (Enter)</button>
       </div>
     </div>
     <button class="btn ghost mt" id="quit">그만하기</button>
@@ -142,6 +179,30 @@
     </div>
     <button class="btn mt" id="again" hidden>틀린 것만 다시 풀기</button>
     <button class="btn ghost mt" id="home2">처음으로</button>
+  </section>
+
+  <!-- 전체 단어 보기 -->
+  <section id="study" hidden>
+    <div class="card">
+      <p class="lab">전체 단어 보기</p>
+      <div class="chips" id="sRanges"></div>
+      <div class="chips" style="margin-top:8px">
+        <button class="chip" type="button" id="maskBtn" aria-pressed="false">답 가리고 외우기</button>
+        <button class="chip" type="button" id="revealAll" hidden>모두 보이기</button>
+      </div>
+      <p class="sub" style="margin:10px 0 0; line-height:1.9">
+        <b class="lg en">파란색</b> 영어를 외우세요 ·
+        <b class="lg ko">주황색</b> 뜻을 외우세요<br>
+        <span id="studyTip">영어 옆 🔊 를 누르면 발음이 나옵니다.</span>
+      </p>
+    </div>
+    <div class="card" style="padding:10px 12px">
+      <table class="study">
+        <thead><tr><th>번호</th><th>영어</th><th>뜻</th></tr></thead>
+        <tbody id="studyList"></tbody>
+      </table>
+    </div>
+    <button class="btn ghost mt" id="studyHome">처음으로</button>
   </section>
 
   <p class="foot">AVALON 단어인증제 Level 8 (200단어) · 연습용</p>
@@ -178,6 +239,16 @@ const E = [
 [23,"v. 원하다, 바라다","want"],
 [24,"pron. 무엇, 몇, 어떤","what"],
 [25,"그의 친구들과 함께","with his friends"],
+[26,"n. 빗자루","broom"],
+[27,"n. 첼로","cello"],
+[28,"v. 줄다, 감소하다","decrease"],
+[29,"adj. 충분한","enough"],
+[30,"n. 손님, 고객","customer"],
+[31,"n. 그래프, 도표","graph"],
+[32,"n. (공)휴일, 휴가","holiday"],
+[33,"prep. ~대신에","instead of"],
+[34,"n. 만화책","comic book"],
+[35,"n. 기억, 추억","memory"],
 [51,"prep. ~의 바로 맞은편에","across from"],
 [52,"n. 편의점","convenience store"],
 [53,"n. 교차로","intersection"],
@@ -379,7 +450,123 @@ var jumps = [1, 51, 101, 151];
 var counts = [10, 20, 50, 0]; // 0 = 끝까지
 var pickCount = 0;
 var quiz = [], idx = 0, hits = 0, wrong = [], t0 = 0, timer = null, locked = false, usedHint = false;
-var quizLabel = '';
+var quizLabel = '', judgedAt = 0;
+
+/* ---------- 효과음 (파일 없이 브라우저가 직접 소리를 만든다) ---------- */
+var soundOn = true;
+try{ soundOn = localStorage.getItem('lv8sound') !== 'off'; }catch(e){}
+var actx = null;
+function beep(kind){
+  if(!soundOn) return;
+  try{
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    if(!actx) actx = new AC();
+    if(actx.state === 'suspended') actx.resume();
+    var seq, wave;
+    if(kind === 'ok'){        // 띵-동 (올라가는 두 음)
+      seq = [[784, 0, 0.10], [1174.7, 0.09, 0.16]]; wave = 'triangle';
+    }else if(kind === 'no'){  // 삐- (낮게 떨어지는 소리)
+      seq = [[196, 0, 0.16], [147, 0.15, 0.24]]; wave = 'square';
+    }else{                    // 끝났을 때 짧은 팡파르
+      seq = [[523.3,0,0.12],[659.3,0.12,0.12],[784,0.24,0.12],[1046.5,0.36,0.34]]; wave = 'triangle';
+    }
+    seq.forEach(function(s){
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = wave;
+      o.frequency.value = s[0];
+      var t = actx.currentTime + s[1];
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(kind === 'no' ? 0.12 : 0.2, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + s[2]);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t); o.stop(t + s[2] + 0.03);
+    });
+  }catch(e){}
+}
+function paintSound(){
+  ['soundHome','soundToggle'].forEach(function(id){
+    var b = $(id);
+    if(!b) return;
+    b.className = 'sbtn' + (soundOn ? '' : ' off');
+    b.textContent = soundOn ? '🔊' : '🔇';
+    b.setAttribute('aria-label', soundOn ? '소리 켜짐' : '소리 꺼짐');
+  });
+}
+/* ---------- 영어 발음 (브라우저 음성 합성) ---------- */
+function say(text){
+  try{
+    if(!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = 0.85;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ---------- 전체 단어 보기 ---------- */
+var sRanges = [
+  {label:'1 ~ 50',    lo:1,   hi:50},
+  {label:'51 ~ 100',  lo:51,  hi:100},
+  {label:'101 ~ 150', lo:101, hi:150},
+  {label:'151 ~ 200', lo:151, hi:200},
+  {label:'전체 200',  lo:1,   hi:200}
+];
+var sPick = 0, maskMode = false;
+function paintStudy(){
+  $('maskBtn').setAttribute('aria-pressed', maskMode ? 'true' : 'false');
+  $('revealAll').hidden = !maskMode;
+  $('revealAll').textContent = '모두 보이기';
+  $('studyTip').textContent = maskMode
+    ? '색칠된 칸을 누르면 답이 보입니다. 다시 누르면 가려집니다.'
+    : '영어 옆 🔊 를 누르면 발음이 나옵니다.';
+  chipBox($('sRanges'), sRanges, function(r){ return r.label; },
+    function(){ return sPick; },
+    function(i){ sPick = i; paintStudy(); });
+  var r = sRanges[sPick], tb = $('studyList');
+  tb.innerHTML = '';
+  ALL.filter(function(it){ return it.n >= r.lo && it.n <= r.hi; }).forEach(function(it){
+    var en = it.dir === 'en' ? it.a.split('|')[0] : it.q;
+    var ko = it.dir === 'en' ? it.q : it.a.split('|').join(', ');
+    var tr = document.createElement('tr');
+
+    var c0 = document.createElement('td');
+    c0.className = 'n'; c0.textContent = it.n;
+
+    var c1 = document.createElement('td');
+    if(it.dir === 'en') c1.className = 'en';     // 영어가 답 → 파란색
+    c1.appendChild(document.createTextNode(en));
+    var b = document.createElement('button');
+    b.className = 'spk'; b.type = 'button'; b.textContent = '🔊';
+    b.title = en + ' 발음 듣기';
+    b.onclick = function(e){ e.stopPropagation(); say(en); };
+    c1.appendChild(b);
+
+    var c2 = document.createElement('td');
+    if(it.dir === 'ko') c2.className = 'ko';     // 뜻이 답 → 주황색
+    c2.textContent = ko;
+
+    if(maskMode){                                // 답 칸을 가리고, 누르면 보인다
+      var ans = it.dir === 'en' ? c1 : c2;
+      ans.className += ' mask';
+      ans.onclick = function(){
+        if(ans.className.indexOf('open') >= 0) ans.className = ans.className.replace(' open','');
+        else ans.className += ' open';
+      };
+    }
+
+    tr.appendChild(c0); tr.appendChild(c1); tr.appendChild(c2);
+    tb.appendChild(tr);
+  });
+}
+
+function setSound(v){
+  soundOn = v;
+  try{ localStorage.setItem('lv8sound', v ? 'on' : 'off'); }catch(e){}
+  paintSound();
+  if(v) beep('ok');
+}
 
 function chipBox(box, items, getLabel, cur, onPick){
   box.innerHTML = '';
@@ -410,7 +597,7 @@ function paintChips(){
   $('plan').textContent = s + '번부터 ' + (last - s + 1) + '문제 (' + s + ' ~ ' + last + '번)';
 }
 function show(which){
-  ['home','play','result'].forEach(function(s){ $(s).hidden = (s !== which); });
+  ['home','play','result','study'].forEach(function(s){ $(s).hidden = (s !== which); });
 }
 function mmss(ms){
   var s = Math.floor(ms/1000);
@@ -446,6 +633,8 @@ function render(){
   $('hintBox').textContent = '';
   $('fb').className = 'fb';
   $('fb').textContent = '';
+  $('answerRow').hidden = false;
+  $('nextRow').hidden = true;
   var inp = $('answer');
   inp.value = '';
   inp.placeholder = it.dir === 'en' ? '영어로 입력 후 Enter' : '뜻을 입력 후 Enter';
@@ -471,7 +660,12 @@ function judge(pass){
       '<span class="ans">' + shown(it) + '</span>';
   }
   $('hit').textContent = hits;
-  setTimeout(next, ok ? 550 : 1600);
+  beep(ok ? 'ok' : 'no');
+  judgedAt = Date.now();
+  // 자동으로 넘기지 않는다 — 「다음 문제」 또는 Enter 를 눌러야 넘어간다
+  $('answerRow').hidden = true;
+  $('nextRow').hidden = false;
+  $('nextBtn').textContent = (idx + 1 >= quiz.length) ? '결과 보기 (Enter)' : '다음 문제 (Enter)';
 }
 function next(){
   idx++;
@@ -502,6 +696,7 @@ function finish(){
     tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
     tb.appendChild(tr);
   });
+  beep('end');
   $('wrongWrap').hidden = wrong.length === 0;
   $('again').hidden = wrong.length === 0;
   try{
@@ -537,7 +732,33 @@ $('answer').addEventListener('keydown', function(e){
   if(e.key === 'Enter'){
     if(e.isComposing || e.keyCode === 229) return;
     e.preventDefault();
+    e.stopPropagation();   // 이 Enter 가 「다음 문제」까지 눌러버리지 않게
     judge(false);
+  }
+});
+$('nextBtn').onclick = function(){ if(locked) next(); };
+$('toStudy').onclick = function(){ paintStudy(); show('study'); window.scrollTo(0, 0); };
+$('studyHome').onclick = function(){ show('home'); refreshWrongBtn(); };
+$('maskBtn').onclick = function(){ maskMode = !maskMode; paintStudy(); };
+$('revealAll').onclick = function(){
+  var cells = Array.prototype.slice.call(document.querySelectorAll('#studyList td.mask'));
+  var openAll = cells.some(function(c){ return c.className.indexOf('open') < 0; });
+  cells.forEach(function(c){
+    if(openAll){ if(c.className.indexOf('open') < 0) c.className += ' open'; }
+    else { c.className = c.className.replace(' open',''); }
+  });
+  $('revealAll').textContent = openAll ? '모두 가리기' : '모두 보이기';
+};
+$('soundHome').onclick = function(){ setSound(!soundOn); };
+$('soundToggle').onclick = function(){ setSound(!soundOn); };
+// 정답 확인 중에는 어디에 있든 Enter 로 다음 문제
+document.addEventListener('keydown', function(e){
+  if(!locked || $('play').hidden) return;
+  if(Date.now() - judgedAt < 250) return;   // 제출한 그 Enter 로는 넘어가지 않는다
+  if(e.key === 'Enter' || e.key === ' '){
+    if(e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    next();
   }
 });
 $('quit').onclick = function(){ clearInterval(timer); show('home'); refreshWrongBtn(); };
@@ -561,6 +782,7 @@ function refreshWrongBtn(){
 }
 
 paintChips();
+paintSound();
 refreshWrongBtn();
 </script>
 </body>
