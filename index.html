@@ -107,6 +107,46 @@
   table.study td.mask.open{color:inherit}
   table.study td.mask.open .spk{display:inline}
   table.study td.mask.open::after{content:''}
+  /* 카드로 학습하기 */
+  .qrow{display:flex; align-items:center}
+  .tray{
+    min-height:58px; display:flex; flex-wrap:wrap; gap:6px; align-items:center;
+    border-bottom:2px dashed #c6d3e6; padding:8px 2px 10px; margin-top:12px;
+  }
+  .tray:empty::before{content:'아래 글자를 눌러 보세요'; color:var(--sub); font-size:13px}
+  .pool{display:flex; flex-wrap:wrap; gap:8px; margin-top:16px}
+  .tile{
+    min-width:44px; height:48px; padding:0 10px;
+    border:1px solid var(--line); border-bottom:3px solid #c9d6e8;
+    background:#fff; border-radius:10px;
+    font-size:21px; font-weight:800; font-family:inherit; color:var(--ink); cursor:pointer;
+  }
+  .tile:hover{border-color:var(--blue)}
+  .tile.gone{visibility:hidden}          /* 뽑아간 자리는 비워 둔다 (글자가 안 움직이게) */
+  .tile.gap{margin-left:18px}            /* 단어가 바뀌는 자리 */
+  .tray .tile{
+    background:#eaf2fb; border-color:#cddff2;
+    touch-action:none;                   /* 끌어서 옮기는 동안 화면이 따라 움직이지 않게 */
+    user-select:none; -webkit-user-select:none;
+  }
+  .tray .tile.drag{position:relative; z-index:20; opacity:.95; box-shadow:0 6px 14px rgba(20,40,80,.25)}
+  .tray .tile.dropL{box-shadow:inset 4px 0 0 var(--blue)}    /* 여기 앞에 놓입니다 */
+  .tray .tile.dropR{box-shadow:inset -4px 0 0 var(--blue)}   /* 맨 뒤에 놓입니다 */
+  .tray.ok .tile{background:var(--ok-bg); border-color:#b9e4ce; color:var(--ok)}
+  .tray.no .tile{background:var(--no-bg); border-color:#f3c6c3; color:var(--no)}
+  .opts{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
+  .opt{
+    flex:1 1 44%; min-width:130px; text-align:center;
+    border:1px solid var(--line); border-bottom:3px solid #c9d6e8;
+    background:#fff; border-radius:12px; padding:16px 10px; font-size:16px; font-weight:700;
+    font-family:inherit; color:var(--ink); cursor:pointer; word-break:keep-all; line-height:1.35;
+  }
+  .opt:hover{border-color:var(--blue)}
+  .opt.bad{background:var(--no-bg); border-color:#f3c6c3; color:var(--no); text-decoration:line-through}
+  .opt.good{background:var(--ok-bg); border-color:#b9e4ce; color:var(--ok); font-weight:800}
+  .opt[disabled]{cursor:default}
+  .fb.tip{display:block; background:#fff6e6; color:var(--warn)}
+  #dNote{font-size:13px; color:var(--sub); margin:4px 0 0; min-height:18px}
   .foot{text-align:center; font-size:12px; color:var(--sub); margin:16px 0 4px}
   [hidden]{display:none !important}
 </style>
@@ -132,6 +172,7 @@
       <p class="sub" style="margin:10px 0 0" id="plan">1번부터 10문제 (1 ~ 10번)</p>
     </div>
     <button class="btn mt" id="start">시작하기</button>
+    <button class="btn ghost mt" id="toDrill">카드로 학습하기 (스펠링 조립 · 뜻 고르기)</button>
     <button class="btn ghost mt" id="toStudy">전체 단어 보기 (답 같이 보기)</button>
     <button class="btn ghost mt" id="retryWrong" hidden>지난 오답만 풀기</button>
   </section>
@@ -173,8 +214,8 @@
       <div class="score"><span id="rPoint">0</span><small>점</small></div>
       <p class="sub" style="text-align:center; margin:0 0 4px" id="rRange">—</p>
       <div class="stat">
-        <div><b id="rScore">0</b><span>맞은 개수</span></div>
-        <div><b id="rWrongN">0</b><span>틀린 개수</span></div>
+        <div><b id="rScore">0</b><span id="rScoreLab">맞은 개수</span></div>
+        <div><b id="rWrongN">0</b><span id="rWrongLab">틀린 개수</span></div>
         <div><b id="rTime">0:00</b><span>걸린 시간</span></div>
       </div>
       <div id="wrongWrap" hidden>
@@ -187,6 +228,45 @@
     </div>
     <button class="btn mt" id="again" hidden>틀린 것만 다시 풀기</button>
     <button class="btn ghost mt" id="home2">처음으로</button>
+  </section>
+
+  <!-- 카드로 학습하기 -->
+  <section id="drill" hidden>
+    <div class="card">
+      <div class="meta">
+        <span><b id="dPos">1</b> / <span id="dTotal">20</span></span>
+        <span>한 번에 맞춘 개수 <b id="dHit">0</b> · <b id="dClock">0:00</b>
+          <button type="button" id="soundDrill" class="sbtn" title="소리 켜기/끄기">🔊</button></span>
+      </div>
+      <div class="bar"><i id="dProg"></i></div>
+
+      <div style="margin-top:14px">
+        <span class="badge" id="dKind">스펠링을 맞춰 보세요</span><span class="qno" id="dQno"></span>
+        <div class="qrow">
+          <div class="q" id="dQuestion">—</div>
+          <button type="button" id="dSay" class="spk" title="발음 듣기" hidden>🔊</button>
+        </div>
+        <p id="dNote"></p>
+
+        <div id="dSpell">
+          <div class="tray" id="dTray"></div>
+          <div class="pool" id="dPool"></div>
+        </div>
+        <div id="dChoice" hidden></div>
+
+        <div class="fb" id="dFb"></div>
+      </div>
+
+      <div class="row mt" id="dActs">
+        <button class="btn" id="dSubmit">확인</button>
+        <button class="btn ghost" id="dClear" style="flex:0 0 84px">지우기</button>
+        <button class="btn ghost" id="dHint" style="flex:0 0 84px">힌트</button>
+      </div>
+      <div class="row mt" id="dNextRow" hidden>
+        <button class="btn" id="dNext">다음 (Enter)</button>
+      </div>
+    </div>
+    <button class="btn ghost mt" id="dQuit">그만하기</button>
   </section>
 
   <!-- 전체 단어 보기 -->
@@ -460,7 +540,7 @@ var jumps = [1, 51, 101, 151];
 var counts = [10, 20, 50, 0]; // 0 = 끝까지
 var pickCount = 0;
 var quiz = [], idx = 0, hits = 0, wrong = [], t0 = 0, timer = null, locked = false, usedHint = false;
-var quizLabel = '', judgedAt = 0;
+var quizLabel = '', judgedAt = 0, mode = 'type';   // mode: type = 받아쓰기, drill = 카드
 /* ---------- 효과음 (파일 없이 브라우저가 직접 소리를 만든다) ---------- */
 var soundOn = true;
 try{ soundOn = localStorage.getItem('lv8sound') !== 'off'; }catch(e){}
@@ -494,7 +574,7 @@ function beep(kind){
   }catch(e){}
 }
 function paintSound(){
-  ['soundHome','soundToggle'].forEach(function(id){
+  ['soundHome','soundToggle','soundDrill'].forEach(function(id){
     var b = $(id);
     if(!b) return;
     b.className = 'sbtn' + (soundOn ? '' : ' off');
@@ -606,7 +686,7 @@ function paintChips(){
   $('plan').textContent = s + '번부터 ' + (last - s + 1) + '문제 (' + s + ' ~ ' + last + '번)';
 }
 function show(which){
-  ['home','play','result','study'].forEach(function(s){ $(s).hidden = (s !== which); });
+  ['home','play','drill','result','study'].forEach(function(s){ $(s).hidden = (s !== which); });
   if(typeof paintTop === 'function') paintTop();
 }
 function mmss(ms){
@@ -616,6 +696,7 @@ function mmss(ms){
 
 /* ---------- 진행 ---------- */
 function startQuiz(list, useCount){
+  mode = 'type';
   quiz = list.slice();            // 번호 순서 그대로
   var c = counts[pickCount];
   if(useCount && c && quiz.length > c) quiz = quiz.slice(0, c);
@@ -689,6 +770,9 @@ function finish(){
   var took = Date.now() - t0;
   $('rPoint').textContent = Math.round(hits / quiz.length * 100);
   $('rRange').textContent = quizLabel;
+  $('rScoreLab').textContent = mode === 'drill' ? '한 번에 맞춘 개수' : '맞은 개수';
+  $('rWrongLab').textContent = mode === 'drill' ? '틀렸던 단어' : '틀린 개수';
+  $('again').textContent = mode === 'drill' ? '틀렸던 것만 다시 하기' : '틀린 것만 다시 풀기';
   $('rScore').textContent = hits;
   $('rTime').textContent = mmss(took);
   $('rWrongN').textContent = wrong.length;
@@ -715,6 +799,292 @@ function finish(){
     localStorage.setItem('lv8wrong', JSON.stringify(wrong.map(function(w){ return w.n; })));
   }catch(e){}
   show('result');
+}
+
+/* ---------- 카드로 학습하기 ----------
+   뜻이 나오는 문항 : 섞인 글자 카드를 눌러서 스펠링을 조립한다
+   영어가 나오는 문항 : 섞인 뜻 가운데 하나를 고른다
+   맞을 때까지 다음으로 넘어가지 않는다                              */
+var dCards = [], dPicked = [], dTarget = '', dBounds = [], dOpts = [];
+var dLocked = false, dMiss = 0, dRight = '';
+
+function shuffled(arr){
+  var a = arr.slice();
+  for(var i = a.length - 1; i > 0; i--){
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function letters(s){ return (s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function wordBounds(s){                      // 단어가 바뀌는 자리 (조립 칸에 틈을 준다)
+  var out = [], at = 0;
+  s.trim().split(/[\s\-\u2013\u2014]+/).forEach(function(w, i){
+    if(i) out.push(at);
+    at += letters(w).length;
+  });
+  return out;
+}
+function makeOpts(it){                       // 뜻 고르기 — 다른 단어의 뜻 3개를 섞는다
+  var right = it.a.split('|')[0];
+  var bad = answers(it);
+  var verb = /다$/.test(right);
+  var pool = ALL.filter(function(o){ return o.dir === 'ko' && o.n !== it.n; })
+    .map(function(o){ return o.a.split('|')[0]; })
+    .filter(function(t){ return t && bad.indexOf(norm(t)) < 0; });
+  var same = pool.filter(function(t){ return /다$/.test(t) === verb; });
+  if(same.length >= 5) pool = same;          // 품사가 비슷한 것끼리 섞는다
+  pool = shuffled(pool);
+  var picked = [];
+  pool.forEach(function(t){ if(picked.length < 5 && picked.indexOf(t) < 0) picked.push(t); });
+  return shuffled(picked.concat([right]));
+}
+
+function startDrill(list, useCount){
+  mode = 'drill';
+  quiz = list.slice();                       // 번호 순서 그대로
+  var c = counts[pickCount];
+  if(useCount && c && quiz.length > c) quiz = quiz.slice(0, c);
+  if(!quiz.length) return;
+  quizLabel = quiz[0].n + '번 ~ ' + quiz[quiz.length - 1].n + '번 · ' + quiz.length + '문제';
+  idx = 0; hits = 0; wrong = [];
+  $('dTotal').textContent = quiz.length;
+  show('drill');
+  window.scrollTo(0, 0);
+  t0 = Date.now();
+  $('dClock').textContent = '0:00';
+  clearInterval(timer);
+  timer = setInterval(function(){ $('dClock').textContent = mmss(Date.now() - t0); }, 500);
+  dRender();
+}
+function dRender(){
+  var it = quiz[idx];
+  dLocked = false; dMiss = 0; dPicked = [];
+  $('dPos').textContent = idx + 1;
+  $('dHit').textContent = hits;
+  $('dProg').style.width = (idx / quiz.length * 100) + '%';
+  $('dQno').textContent = '#' + it.n;
+  $('dFb').className = 'fb';
+  $('dFb').innerHTML = '';
+  $('dNextRow').hidden = true;
+  $('dQuestion').textContent = it.q;
+  var first = it.a.split('|')[0];
+
+  if(it.dir === 'en'){                        // 뜻을 보고 스펠링 조립
+    $('dKind').textContent = '스펠링을 맞춰 보세요';
+    $('dKind').className = 'badge';
+    $('dSay').hidden = true;                  // 답이 영어라서 발음은 들려주지 않는다
+    dTarget = letters(first);
+    dBounds = wordBounds(first);
+    var ws = first.trim().split(/[\s\-\u2013\u2014]+/).length;
+    $('dNote').textContent = (ws > 1 ? '단어 ' + ws + '개를 띄어쓰기 없이 이어서 만드세요. ' : '') +
+      '조립한 글자는 끌어서 순서를 바꿀 수 있어요.';
+    var pool = shuffled(dTarget.split(''));
+    if(dTarget.length > 1 && pool.join('') === dTarget) pool = shuffled(pool);
+    dCards = pool.map(function(ch){ return {ch:ch, used:false}; });
+    $('dSpell').hidden = false;
+    $('dChoice').hidden = true;
+    $('dActs').hidden = false;
+    $('dTray').className = 'tray';
+    dPaintSpell();
+  }else{                                      // 영어를 보고 뜻 고르기
+    $('dKind').textContent = '뜻을 고르세요';
+    $('dKind').className = 'badge ko';
+    $('dSay').hidden = false;
+    $('dNote').textContent = '여러 뜻 카드 가운데 맞는 것을 고르세요.';
+    dRight = first;
+    dOpts = makeOpts(it);
+    $('dSpell').hidden = true;
+    $('dChoice').hidden = false;
+    $('dActs').hidden = true;
+    dPaintOpts();
+    if(soundOn) say(it.q);          // 문제가 나올 때 발음을 한 번 들려준다
+  }
+}
+function tile(ch){
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'tile'; b.textContent = ch;
+  b.addEventListener('mousedown', function(e){ e.preventDefault(); });
+  return b;
+}
+function dClearFb(){
+  var fb = $('dFb');
+  if(fb.className !== 'fb'){ fb.className = 'fb'; fb.innerHTML = ''; }
+  $('dTray').className = 'tray';
+}
+function dPull(pos){                               // 조립한 글자를 도로 뺀다
+  if(dLocked) return;
+  var ci = dPicked[pos];
+  if(ci === undefined) return;
+  dCards[ci].used = false;
+  dPicked.splice(pos, 1);
+  dClearFb(); dPaintSpell();
+}
+/* 조립 칸의 글자 — 그냥 누르면 빠지고, 끌면 순서가 바뀐다 */
+var dDrag = null;
+function dOthers(){                                // 끌고 있는 카드를 뺀 나머지
+  return Array.prototype.slice.call(document.querySelectorAll('#dTray .tile'))
+    .filter(function(x){ return !dDrag || x !== dDrag.el; });
+}
+function dDropIndex(x, y){                         // 지금 손을 놓으면 몇 번째에 들어가는가
+  var list = dOthers();
+  if(!list.length) return 0;
+  var row = [], i, r;
+  for(i = 0; i < list.length; i++){
+    r = list[i].getBoundingClientRect();
+    if(y >= r.top - 6 && y <= r.bottom + 6) row.push({i:i, r:r});
+  }
+  if(!row.length){                                 // 어느 줄에도 걸치지 않았을 때
+    var f = list[0].getBoundingClientRect();
+    return y < f.top ? 0 : list.length;
+  }
+  for(i = 0; i < row.length; i++){
+    if(x < row[i].r.left + row[i].r.width / 2) return row[i].i;
+  }
+  return row[row.length - 1].i + 1;
+}
+function dMark(to){                                // 들어갈 자리를 파란 줄로 보여 준다
+  var list = dOthers();
+  list.forEach(function(x, i){
+    x.className = x.className.replace(' dropL', '').replace(' dropR', '');
+    if(to < 0) return;
+    if(i === to) x.className += ' dropL';
+    else if(to >= list.length && i === list.length - 1) x.className += ' dropR';
+  });
+}
+function dDragable(el, pos){
+  el.addEventListener('pointerdown', function(e){
+    if(dLocked || (e.button && e.button !== 0)) return;
+    dDrag = {el:el, pos:pos, x:e.clientX, y:e.clientY, moved:false};
+    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+    e.preventDefault();
+  });
+  el.addEventListener('pointermove', function(e){
+    if(!dDrag || dDrag.el !== el) return;
+    var dx = e.clientX - dDrag.x, dy = e.clientY - dDrag.y;
+    if(!dDrag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+    dDrag.moved = true;
+    if(el.className.indexOf(' drag') < 0) el.className += ' drag';
+    el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    dMark(dDropIndex(e.clientX, e.clientY));
+  });
+  function dLet(e){
+    if(!dDrag || dDrag.el !== el) return;
+    var moved = dDrag.moved;
+    var to = moved ? dDropIndex(e.clientX, e.clientY) : -1;
+    el.style.transform = '';
+    el.className = el.className.replace(' drag', '');
+    dMark(-1);
+    dDrag = null;
+    if(!moved){ dPull(pos); return; }              // 움직이지 않았으면 그냥 누른 것
+    var item = dPicked.splice(pos, 1)[0];
+    if(to > dPicked.length) to = dPicked.length;
+    dPicked.splice(to, 0, item);
+    dClearFb(); dPaintSpell();
+  }
+  el.addEventListener('pointerup', dLet);
+  el.addEventListener('pointercancel', function(){
+    if(!dDrag || dDrag.el !== el) return;
+    el.style.transform = '';
+    el.className = el.className.replace(' drag', '');
+    dMark(-1);
+    dDrag = null;
+  });
+}
+function dPaintSpell(){
+  var tray = $('dTray'), pool = $('dPool');
+  tray.innerHTML = ''; pool.innerHTML = '';
+  dPicked.forEach(function(ci, pos){               // 누른 순서대로 조립된 글자
+    var b = tile(dCards[ci].ch);
+    if(dBounds.indexOf(pos) >= 0) b.className += ' gap';
+    if(window.PointerEvent) dDragable(b, pos);     // 눌러서 빼기 + 끌어서 순서 바꾸기
+    else b.onclick = function(){ dPull(pos); };
+    tray.appendChild(b);
+  });
+  dCards.forEach(function(c, i){                   // 섞여 있는 글자 카드
+    var b = tile(c.ch);
+    if(c.used) b.className += ' gone';
+    b.onclick = function(){
+      if(dLocked || c.used) return;
+      c.used = true; dPicked.push(i);
+      dClearFb(); dPaintSpell();
+    };
+    pool.appendChild(b);
+  });
+}
+function dPaintOpts(){
+  var box = $('dChoice');
+  box.innerHTML = '';
+  var list = document.createElement('div');
+  list.className = 'opts';
+  dOpts.forEach(function(t){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'opt'; b.textContent = t;
+    b.addEventListener('mousedown', function(e){ e.preventDefault(); });
+    b.onclick = function(){
+      if(dLocked || b.disabled) return;
+      if(answers(quiz[idx]).indexOf(norm(t)) >= 0){
+        b.className = 'opt good';
+        Array.prototype.slice.call(box.getElementsByTagName('button'))
+          .forEach(function(x){ x.disabled = true; });
+        dOk();
+      }else{
+        b.className = 'opt bad';
+        b.disabled = true;
+        dMiss++;
+        beep('no');
+        var fb = $('dFb');
+        fb.className = 'fb no';
+        fb.textContent = '아쉬워요 — 다시 골라 보세요.';
+      }
+    };
+    list.appendChild(b);
+  });
+  box.appendChild(list);
+}
+function dTip(msg){
+  var fb = $('dFb');
+  fb.className = 'fb tip';
+  fb.textContent = msg;
+}
+function dCheck(){
+  if(dLocked || !$('dChoice').hidden) return;
+  var mine = dPicked.map(function(i){ return dCards[i].ch; }).join('');
+  if(!mine){ dTip('아래 글자를 눌러서 단어를 만들어 보세요.'); return; }
+  if(mine.length < dTarget.length){ dTip('아직 쓰지 않은 글자가 남았어요.'); return; }
+  if(mine === dTarget){ dOk(); return; }
+  dMiss++;
+  beep('no');
+  $('dTray').className = 'tray no';
+  var fb = $('dFb');
+  fb.className = 'fb no';
+  fb.textContent = '아쉬워요 — 글자를 눌러서 빼고 다시 맞춰 보세요.';
+}
+function dOk(){
+  var it = quiz[idx];
+  dLocked = true;
+  if(dMiss === 0) hits++;
+  else wrong.push({n:it.n, q:it.q, a:shown(it), mine:'', dir:it.dir});
+  $('dHit').textContent = hits;
+  beep('ok');
+  judgedAt = Date.now();
+  var word = it.dir === 'en' ? it.a.split('|')[0] : it.q;
+  var fb = $('dFb');
+  fb.className = 'fb ok';
+  fb.innerHTML = (dMiss === 0 ? '정답!' : '맞았어요!') +
+    '<span class="ans">' + word + ' — ' + (it.dir === 'en' ? it.q : shown(it)) + '</span>';
+  if($('dChoice').hidden) $('dTray').className = 'tray ok';
+  $('dActs').hidden = true;
+  $('dNextRow').hidden = false;
+  $('dNext').innerHTML = ((idx + 1 >= quiz.length) ? '결과 보기' : '다음') +
+    ' <span class="kbd">(Enter)</span>';
+  if($('dChoice').hidden && soundOn) say(word);   // 스펠링을 맞히면 발음을 들려준다
+  try{ $('dNextRow').scrollIntoView({block:'nearest'}); }catch(e){}
+}
+function dNextQ(){
+  idx++;
+  if(idx >= quiz.length) finish();
+  else dRender();
 }
 
 /* ---------- 버튼 ---------- */
@@ -753,6 +1123,44 @@ $('nextBtn').onclick = function(){ if(locked) next(); };
 ['submit','pass','hintBtn','nextBtn'].forEach(function(id){
   $(id).addEventListener('mousedown', function(e){ e.preventDefault(); });
 });
+$('toDrill').onclick = function(){
+  var s = startNum();
+  $('startNo').value = s;
+  startDrill(ALL.filter(function(it){ return it.n >= s; }), true);
+};
+$('dSubmit').onclick = function(){ dCheck(); };
+$('dNext').onclick = function(){ if(dLocked) dNextQ(); };
+$('dClear').onclick = function(){
+  if(dLocked) return;
+  dPicked.forEach(function(i){ dCards[i].used = false; });
+  dPicked = [];
+  dClearFb(); dPaintSpell();
+};
+$('dHint').onclick = function(){                     // 다음 한 글자를 놓아 준다
+  if(dLocked || !$('dChoice').hidden) return;
+  while(dPicked.length){                             // 틀린 글자는 먼저 빼낸다
+    var cur = dPicked.map(function(i){ return dCards[i].ch; }).join('');
+    if(dTarget.indexOf(cur) === 0) break;
+    var ci = dPicked.pop();
+    dCards[ci].used = false;
+  }
+  var need = dTarget.charAt(dPicked.length);
+  for(var i = 0; i < dCards.length; i++){
+    if(!dCards[i].used && dCards[i].ch === need){
+      dCards[i].used = true; dPicked.push(i); break;
+    }
+  }
+  dMiss++;                                           // 힌트를 쓰면 「한 번에 맞춘」 것으로 보지 않는다
+  dClearFb();
+  dPaintSpell();
+  dTip('한 글자를 놓아 드렸어요.');
+};
+$('dSay').onclick = function(){ say(quiz[idx].q); };
+$('dQuit').onclick = function(){ clearInterval(timer); show('home'); refreshWrongBtn(); };
+$('soundDrill').onclick = function(){ setSound(!soundOn); };
+['dSubmit','dClear','dHint','dNext','dSay','dQuit'].forEach(function(id){
+  $(id).addEventListener('mousedown', function(e){ e.preventDefault(); });
+});
 $('toStudy').onclick = function(){ paintStudy(); show('study'); window.scrollTo(0, 0); };
 $('studyHome').onclick = function(){ show('home'); refreshWrongBtn(); };
 $('maskBtn').onclick = function(){ maskMode = !maskMode; paintStudy(); };
@@ -777,19 +1185,29 @@ $('soundHome').onclick = function(){ setSound(!soundOn); };
 $('soundToggle').onclick = function(){ setSound(!soundOn); };
 // 정답 확인 중에는 어디에 있든 Enter 로 다음 문제
 document.addEventListener('keydown', function(e){
-  if(!locked || $('play').hidden) return;
-  if(Date.now() - judgedAt < 250) return;   // 제출한 그 Enter 로는 넘어가지 않는다
-  if(e.key === 'Enter' || e.key === ' '){
-    if(e.isComposing || e.keyCode === 229) return;
+  if(e.key !== 'Enter' && e.key !== ' ') return;
+  if(e.isComposing || e.keyCode === 229) return;
+  if(!$('play').hidden){
+    if(!locked) return;
+    if(Date.now() - judgedAt < 250) return; // 제출한 그 Enter 로는 넘어가지 않는다
     e.preventDefault();
     next();
+    return;
+  }
+  if(!$('drill').hidden){
+    if(e.target && e.target.tagName === 'BUTTON') return;   // 단추에 커서가 있으면 그 단추가 처리한다
+    if(Date.now() - judgedAt < 250) return;
+    e.preventDefault();
+    if(dLocked) dNextQ();
+    else if($('dChoice').hidden) dCheck();
   }
 });
 $('quit').onclick = function(){ clearInterval(timer); show('home'); refreshWrongBtn(); };
 $('home2').onclick = function(){ show('home'); refreshWrongBtn(); };
 $('again').onclick = function(){
   var nums = wrong.map(function(w){ return w.n; });
-  startQuiz(ALL.filter(function(it){ return nums.indexOf(it.n) >= 0; }), false);
+  var list = ALL.filter(function(it){ return nums.indexOf(it.n) >= 0; });
+  if(mode === 'drill') startDrill(list, false); else startQuiz(list, false);
 };
 $('retryWrong').onclick = function(){
   var nums = [];
